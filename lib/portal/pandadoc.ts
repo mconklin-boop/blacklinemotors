@@ -9,8 +9,10 @@ import type { Customer, PortalDocument, VehicleOption } from "./types";
 const API = "https://api.pandadoc.com/public/v1";
 const TEMPLATE = process.env.PANDADOC_TEMPLATE_ID || "7CV3gqsyavTfuyyF2cESYm";
 const FOLDER = process.env.PANDADOC_FOLDER_ID || "QQ7ndgSSCky7vgBHPoYFLj";
-const BLACKLINE_SIGNER = { email: "mike@blacklinemotorsco.com", first_name: "Michael", last_name: "Conklin", role: "Blackline Motors LLC" };
-const IRON_RIDGE_SIGNER = { email: "mike@ironridgeservice.com", first_name: "Michael", last_name: "Conklin", role: "Iron Ridge Service LLC" };
+// Signing order (Michael, 11/30/2026): Michael reviews and signs first for Blackline and
+// Iron Ridge (in parallel), then the packet goes to the customer.
+const BLACKLINE_SIGNER = { email: "mike@blacklinemotorsco.com", first_name: "Michael", last_name: "Conklin", role: "Blackline Motors LLC", signing_order: 1 };
+const IRON_RIDGE_SIGNER = { email: "mike@ironridgeservice.com", first_name: "Michael", last_name: "Conklin", role: "Iron Ridge Service LLC", signing_order: 1 };
 
 // Michael confirmed the v5 template (weekly / every-2-weeks / monthly choice and
 // Colorado fees) on 2026-11-30. Packets are still DRAFTS only: he reviews and sends.
@@ -180,9 +182,9 @@ export async function createDraft(customer: Customer, o: VehicleOption, docs: Po
       template_uuid: TEMPLATE,
       folder_uuid: FOLDER,
       recipients: [
-        { email: customer.email, ...splitName(customer.full_name), role: "Lessee" },
         BLACKLINE_SIGNER,
         IRON_RIDGE_SIGNER,
+        { email: customer.email, ...splitName(customer.full_name), role: "Lessee", signing_order: 2 },
       ],
       tokens: buildTokens(customer, o, docs, purchase),
       metadata: { portal_customer_id: customer.id, portal_option_id: o.id },
