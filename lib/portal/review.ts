@@ -164,8 +164,9 @@ export function evaluate(customer: Customer, x: Extracted, skipped: string[]) {
     avgMonthlyCents >= RULES.minMonthlyGrossCents,
     monthly.length ? `About $${Math.round(avgMonthlyCents / 100).toLocaleString("en-US")}/month from ${monthly.length} pay stub(s)` : "No readable pay stub",
   );
-  const newest = Math.min(...(x.pay_stubs ?? []).map((s) => daysAgo(s.pay_date) ?? 9999));
-  add("Pay stub is recent", newest <= RULES.payStubMaxAgeDays, newest === 9999 ? "No pay date found" : `Newest stub ${newest} days old`);
+  const ages = (x.pay_stubs ?? []).map((s) => daysAgo(s.pay_date)).filter((d): d is number => d !== null);
+  const newest = ages.length ? Math.min(...ages) : null;
+  add("Pay stub is recent", newest !== null && newest <= RULES.payStubMaxAgeDays, newest === null ? "No pay date found" : `Newest stub ${newest} days old`);
   add(
     "Pay stub name matches",
     (x.pay_stubs ?? []).length > 0 && (x.pay_stubs ?? []).every((s) => namesMatch(name, s.employee_name)),

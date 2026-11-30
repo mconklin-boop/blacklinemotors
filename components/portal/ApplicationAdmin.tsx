@@ -298,7 +298,15 @@ export async function ApplicationAdmin({ customer, docs }: { customer: Customer;
               <Label text="Model *"><input name="vehicle_model" required className={inputClass} /></Label>
               <Label text="Trim"><input name="vehicle_trim" className={inputClass} /></Label>
               <Label text="Mileage"><input name="mileage" inputMode="numeric" className={inputClass} /></Label>
-              <Label text="Payment $ *"><input name="payment" inputMode="decimal" required placeholder="600" className={inputClass} /></Label>
+              <Label text="Vehicle class *">
+                <select name="vehicle_class" required defaultValue="" className={inputClass}>
+                  <option value="" disabled>Choose…</option>
+                  <option value="car">Car / small SUV (4-cyl) · $39/$69</option>
+                  <option value="v8">V6/V8, half-ton, large SUV · $49/$89</option>
+                  <option value="diesel">Light-duty diesel · $79/$129</option>
+                </select>
+              </Label>
+              <Label text="Payment incl. Essential $ *"><input name="payment" inputMode="decimal" required placeholder="600" className={inputClass} /></Label>
               <Label text="Frequency">
                 <select name="frequency" defaultValue="monthly" className={inputClass}>
                   <option value="monthly">monthly</option>
@@ -311,7 +319,7 @@ export async function ApplicationAdmin({ customer, docs }: { customer: Customer;
               <Label text="Cash price $"><input name="cash_price" inputMode="decimal" className={inputClass} /></Label>
               <div className="sm:col-span-2">
                 <Label text="Care Plan note">
-                  <input name="care_plan_note" placeholder="Essential included in payment" className={inputClass} />
+                  <input name="care_plan_note" placeholder="Leave blank for the standard note" className={inputClass} />
                 </Label>
               </div>
               <div className="sm:col-span-2 lg:col-span-4">

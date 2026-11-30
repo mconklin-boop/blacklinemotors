@@ -10,6 +10,7 @@ import { loadDocuments } from "@/lib/portal/data";
 import { buildTokens, createDraft, pandadocEnabled, sendDocument, updateTokens, waitForDraft, type Purchase } from "@/lib/portal/pandadoc";
 import { optionName, postAutoMessage, prettyDateTime } from "@/lib/portal/applications";
 import { offerDrafts } from "@/lib/portal/offers";
+import { VEHICLE_CLASSES } from "@/lib/portal/pricing";
 import { sendMail } from "@/lib/mailer";
 import { site } from "@/lib/site";
 import type { Customer, VehicleOption } from "@/lib/portal/types";
@@ -109,6 +110,7 @@ const optionSchema = z.object({
   vehicle_trim: z.string().trim().max(60).optional(),
   mileage: z.coerce.number().int().min(0).max(2_000_000).optional(),
   frequency: z.enum(["monthly", "biweekly", "weekly"]),
+  vehicle_class: z.enum(["car", "v8", "diesel"]),
   term_payments: z.coerce.number().int().min(1).max(520).optional(),
   care_plan_note: z.string().trim().max(120).optional(),
   description: z.string().trim().max(2000).optional(),
@@ -125,8 +127,13 @@ export async function addVehicleOption(formData: FormData) {
   const down = toCents(formData.get("down_payment") || "0");
   const cash = formData.get("cash_price") ? toCents(formData.get("cash_price")) : null;
   if (!parsed.success || !(payment > 0) || !(down >= 0) || (cash !== null && !(cash > 0))) {
-    back(id, "error", "Add the make, model and payment amount (numbers only for dollars).");
+    back(id, "error", "Add the make, model, vehicle class and payment amount (numbers only for dollars).");
   }
+  // The payment entered is the full amount the customer pays, with the
+  // required Essential Care Plan included (like Brandon: $561 rent + $39 = $600).
+  const cls = VEHICLE_CLASSES[parsed.data!.vehicle_class];
+  const rental = payment - cls.essentialCents;
+  if (rental <= 0) back(id, "error", `Payment must be more than the $${cls.essentialCents / 100} Essential Care Plan.`);
   const photo = str(formData, "storage_path");
   if (photo && !photo.startsWith(`customers/${id}/options/`)) back(id, "error", "Photo upload failed.");
   const d = parsed.data!;
@@ -147,7 +154,13 @@ export async function addVehicleOption(formData: FormData) {
       payment_cents: payment,
       frequency: d.frequency,
       term_payments: d.term_payments ?? null,
-      care_plan_note: d.care_plan_note ?? null,
+      vehicle_class: d.vehicle_class,
+      rental_cents: rental,
+      care_essential_cents: cls.essentialCents,
+      care_plus_cents: cls.plusCents,
+      care_plan_note:
+        d.care_plan_note ??
+        `Iron Ridge Care Plan Essential included ($${cls.essentialCents / 100}/mo); Plus available for $${(cls.plusCents - cls.essentialCents) / 100}/mo more`,
     });
   if (error) back(id, "error", error.message);
   back(id, "ok", "Option saved as a draft. Add more, then click Send options.");
@@ -219,6 +232,10 @@ export async function finalizePurchase(formData: FormData) {
   const { data: o } = await db.from("vehicle_options").select("*").eq("id", d.option_id).eq("customer_id", id).maybeSingle();
   const option = o as VehicleOption | null;
   if (!customer || !option || option.status !== "selected") back(id, "error", "No picked vehicle found.");
+
+  if (!option!.care_essential_cents || !option!.rental_cents || !option!.vehicle_class) {
+    back(id, "error", "This option has no Care Plan split or vehicle class, so the contract would be wrong. Withdraw it, add it again with a vehicle class, and have the customer pick it.");
+  }
 
   const purchase: Purchase = {
     vin: d.vin,
