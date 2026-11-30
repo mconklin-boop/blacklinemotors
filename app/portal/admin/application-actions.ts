@@ -10,7 +10,7 @@ import { loadDocuments } from "@/lib/portal/data";
 import { buildTokens, createDraft, pandadocEnabled, pandadocUrl, updateTokens, type Purchase } from "@/lib/portal/pandadoc";
 import { optionName, postAutoMessage, prettyDateTime } from "@/lib/portal/applications";
 import { offerDrafts } from "@/lib/portal/offers";
-import { VEHICLE_CLASSES } from "@/lib/portal/pricing";
+import { FEES, VEHICLE_CLASSES, rateCard } from "@/lib/portal/pricing";
 import { sendMail } from "@/lib/mailer";
 import { site } from "@/lib/site";
 import type { Customer, VehicleOption } from "@/lib/portal/types";
@@ -268,7 +268,20 @@ export async function finalizePurchase(formData: FormData) {
     care_plan_cents: opt.care_essential_cents ?? 0,
     down_payment_cents: opt.down_payment_cents,
     cash_price_cents: opt.cash_price_cents,
-    notes: "Created from the portal after purchase. Care Plan defaults to Essential; change to Plus if they pick Plus when signing.",
+    // Schedule and Care Plan are chosen at signing; record them under "Signing choices".
+    terms_confirmed: false,
+    rate_card: rateCard(
+      opt.rental_cents ?? opt.payment_cents - (opt.care_essential_cents ?? 0),
+      opt.care_essential_cents ?? 0,
+      opt.care_plus_cents ?? opt.care_essential_cents ?? 0,
+      opt.term_payments ?? 24,
+    ),
+    late_fee_cents: 500,
+    grace_days: 5,
+    default_days: FEES.defaultDays,
+    reinstatement_fee_cents: FEES.reinstatementCents,
+    returned_fee_cents: FEES.returnedCents,
+    notes: "Created from the portal after purchase. Payment schedule and Care Plan are chosen at signing.",
   });
   if (agErr) back(id, "error", `Agreement not saved: ${agErr.message}`);
   await db.from("vehicle_options").update({ vin: d.vin }).eq("id", opt.id);

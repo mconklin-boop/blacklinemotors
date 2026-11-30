@@ -1,6 +1,6 @@
 import { money } from "./account";
 import { optionName } from "./applications";
-import { VEHICLE_CLASSES, isVehicleClass } from "./pricing";
+import { VEHICLE_CLASSES, isVehicleClass, rateCard } from "./pricing";
 import type { Customer, PortalDocument, VehicleOption } from "./types";
 
 // PandaDoc REST calls for the "Blackline Motors – RTO Packet (v5)" template.
@@ -12,10 +12,9 @@ const FOLDER = process.env.PANDADOC_FOLDER_ID || "QQ7ndgSSCky7vgBHPoYFLj";
 const BLACKLINE_SIGNER = { email: "mike@blacklinemotorsco.com", first_name: "Michael", last_name: "Conklin", role: "Blackline Motors LLC" };
 const IRON_RIDGE_SIGNER = { email: "mike@ironridgeservice.com", first_name: "Michael", last_name: "Conklin", role: "Iron Ridge Service LLC" };
 
-// Michael's rule: no packets are created from v5 until he confirms the template
-// has the weekly / bi-weekly / monthly choice and the Colorado fee terms.
-// Flip to true only after he confirms (then re-read the template's tokens).
-export const TEMPLATE_CONFIRMED = false;
+// Michael confirmed the v5 template (weekly / every-2-weeks / monthly choice and
+// Colorado fees) on 2026-11-30. Packets are still DRAFTS only: he reviews and sends.
+export const TEMPLATE_CONFIRMED = true; // confirmed by Michael 2026-11-30
 
 export function pandadocEnabled() {
   return Boolean(process.env.PANDADOC_API_KEY) && TEMPLATE_CONFIRMED;
@@ -64,7 +63,12 @@ function addMonths(iso: string, months: number) {
   return dt.toISOString().slice(0, 10);
 }
 
-export type GpsInfo = { serial?: string | null; installedOn?: string | null; installedBy?: string | null };
+function addDays(iso: string, days: number) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+export type GpsInfo = { device?: string | null; serial?: string | null; installedOn?: string | null; installedBy?: string | null };
 
 export function buildTokens(
   customer: Customer,
@@ -110,6 +114,7 @@ export function buildTokens(
     "Total.Plus": usd(rentalTotal + plus * term),
     "DueAtSigning.Essential": usd(rental + ess + down),
     "DueAtSigning.Plus": usd(rental + plus + down),
+    "Term.Monthly": String(term),
     "Office.Decision": customer.decided_at ? "Approved" : "",
     "Office.DocumentsProvided": [
       `Driver's license ${has("license") ? "✓" : "—"}`,
@@ -118,6 +123,24 @@ export function buildTokens(
       "Proof of full-coverage insurance: pending (required before delivery)",
     ].join(" · "),
   };
+  // Every-2-weeks and weekly choices (Brandon-style rate card).
+  const card = rateCard(rental, ess, plus, term);
+  for (const [f, key] of [["biweekly", "Biweekly"], ["weekly", "Weekly"]] as const) {
+    const r = card[f]!;
+    const rTotal = r.rentalCents * r.payments;
+    Object.assign(t, {
+      [`Term.${key}`]: String(r.payments),
+      [`Rental.${key}`]: usd(r.rentalCents),
+      [`Rental.Total${key}`]: usd(rTotal),
+      [`Rental.OverCash${key}`]: usd(rTotal - (o.cash_price_cents ?? 0)),
+      [`CarePlan.Essential${key}`]: usd(r.essentialCents),
+      [`CarePlan.Plus${key}`]: usd(r.plusCents),
+      [`Payment.Essential${key}`]: usd(r.rentalCents + r.essentialCents),
+      [`Payment.Plus${key}`]: usd(r.rentalCents + r.plusCents),
+      [`Total.Essential${key}`]: usd((r.rentalCents + r.essentialCents) * r.payments),
+      [`Total.Plus${key}`]: usd((r.rentalCents + r.plusCents) * r.payments),
+    });
+  }
   if (purchase) {
     Object.assign(t, {
       "Vehicle.VIN": purchase.vin,
@@ -127,11 +150,14 @@ export function buildTokens(
       "Vehicle.Damage": purchase.damage ?? "",
       "Delivery.Date": prettyLongDate(purchase.deliveryDate),
       "Payment.FirstDueDate": prettyLongDate(purchase.firstDueDate),
-      "Payment.DueDay": `the ${ordinal(Number(purchase.firstDueDate.slice(8, 10)))} of each month`,
+      "Payment.DueDay": ordinal(Number(purchase.firstDueDate.slice(8, 10))), // template reads "the [Payment.DueDay] of each month"
       "Payment.FinalDate": prettyLongDate(addMonths(purchase.firstDueDate, term - 1)),
+      "Payment.FinalDateBiweekly": prettyLongDate(addDays(purchase.firstDueDate, 14 * (card.biweekly!.payments - 1))),
+      "Payment.FinalDateWeekly": prettyLongDate(addDays(purchase.firstDueDate, 7 * (card.weekly!.payments - 1))),
     });
     for (const [k, v] of Object.entries(purchase.condition)) if (v) t[`Condition.${k}`] = v;
   }
+  if (gps?.device) t["GPS.Device"] = gps.device;
   if (gps?.serial) t["GPS.Serial"] = gps.serial;
   if (gps?.installedOn) t["GPS.InstallDate"] = prettyLongDate(gps.installedOn);
   if (gps?.installedBy) t["GPS.InstalledBy"] = gps.installedBy;

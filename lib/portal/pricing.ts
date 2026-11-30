@@ -1,3 +1,4 @@
+import type { RateCard, RateCardRow } from "./types";
 // Rent-to-own pricing rules used when options are created automatically.
 // Calibrated to Brandon's deal: $6,421 all-in -> $9,000 cash price,
 // $561 rental + $39 Essential = $600/month for 24 months.
@@ -56,6 +57,28 @@ export function priceOption(allInCents: number, cls: VehicleClass) {
     downCents: c.downCents,
     termPayments: PRICING.termPayments,
   };
+}
+
+// Colorado-compliant fees (per Michael): $5 late on monthly after 5 days,
+// $3 late on weekly / every-2-weeks after 3 days, no returned-payment fee,
+// $5 reinstatement plus missed payments and late fees.
+export const FEES = { reinstatementCents: 500, returnedCents: 0, defaultDays: 7 };
+
+// Payment choices offered at signing. Every-2-weeks and weekly amounts spread the
+// same monthly totals over 26 or 52 periods a year (rounded to the cent).
+export function rateCard(monthlyRentalCents: number, essentialCents: number, plusCents: number, termMonths = PRICING.termPayments): RateCard {
+  const row = (periodsPerYear: number, late: number, grace: number): RateCardRow => {
+    const payments = Math.round((termMonths * periodsPerYear) / 12);
+    return {
+      payments,
+      rentalCents: Math.round((monthlyRentalCents * termMonths) / payments),
+      essentialCents: Math.round((essentialCents * 12) / periodsPerYear),
+      plusCents: Math.round((plusCents * 12) / periodsPerYear),
+      lateFeeCents: late,
+      graceDays: grace,
+    };
+  };
+  return { monthly: row(12, 500, 5), biweekly: row(26, 300, 3), weekly: row(52, 300, 3) };
 }
 
 // Highest monthly payment we'll offer this applicant.
