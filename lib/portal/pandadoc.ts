@@ -12,8 +12,13 @@ const FOLDER = process.env.PANDADOC_FOLDER_ID || "QQ7ndgSSCky7vgBHPoYFLj";
 const BLACKLINE_SIGNER = { email: "mike@blacklinemotorsco.com", first_name: "Michael", last_name: "Conklin", role: "Blackline Motors LLC" };
 const IRON_RIDGE_SIGNER = { email: "mike@ironridgeservice.com", first_name: "Michael", last_name: "Conklin", role: "Iron Ridge Service LLC" };
 
+// Michael's rule: no packets are created from v5 until he confirms the template
+// has the weekly / bi-weekly / monthly choice and the Colorado fee terms.
+// Flip to true only after he confirms (then re-read the template's tokens).
+export const TEMPLATE_CONFIRMED = false;
+
 export function pandadocEnabled() {
-  return Boolean(process.env.PANDADOC_API_KEY);
+  return Boolean(process.env.PANDADOC_API_KEY) && TEMPLATE_CONFIRMED;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -59,7 +64,15 @@ function addMonths(iso: string, months: number) {
   return dt.toISOString().slice(0, 10);
 }
 
-export function buildTokens(customer: Customer, o: VehicleOption, docs: PortalDocument[], purchase?: Purchase) {
+export type GpsInfo = { serial?: string | null; installedOn?: string | null; installedBy?: string | null };
+
+export function buildTokens(
+  customer: Customer,
+  o: VehicleOption,
+  docs: PortalDocument[],
+  purchase?: Purchase,
+  gps?: GpsInfo,
+) {
   const term = o.term_payments ?? 24;
   const rental = o.rental_cents ?? Math.max(0, o.payment_cents - (o.care_essential_cents ?? 0));
   const ess = o.care_essential_cents ?? 0;
@@ -97,10 +110,7 @@ export function buildTokens(customer: Customer, o: VehicleOption, docs: PortalDo
     "Total.Plus": usd(rentalTotal + plus * term),
     "DueAtSigning.Essential": usd(rental + ess + down),
     "DueAtSigning.Plus": usd(rental + plus + down),
-    "GPS.Serial": "to be recorded at installation",
-    "GPS.InstallDate": "to be recorded",
-    "GPS.InstalledBy": "to be recorded",
-    "Office.Decision": customer.review?.outcome === "approved" ? "Approved (automatic document review)" : "Approved",
+    "Office.Decision": customer.decided_at ? "Approved" : "",
     "Office.DocumentsProvided": [
       `Driver's license ${has("license") ? "✓" : "—"}`,
       `Pay stubs ${has("income") ? "✓" : "—"}`,
@@ -122,7 +132,13 @@ export function buildTokens(customer: Customer, o: VehicleOption, docs: PortalDo
     });
     for (const [k, v] of Object.entries(purchase.condition)) if (v) t[`Condition.${k}`] = v;
   }
-  return Object.entries(t).map(([name, value]) => ({ name, value }));
+  if (gps?.serial) t["GPS.Serial"] = gps.serial;
+  if (gps?.installedOn) t["GPS.InstallDate"] = prettyLongDate(gps.installedOn);
+  if (gps?.installedBy) t["GPS.InstalledBy"] = gps.installedBy;
+  // Leave any token without a recorded value blank. Never guess.
+  return Object.entries(t)
+    .filter(([, value]) => value !== "")
+    .map(([name, value]) => ({ name, value }));
 }
 
 function splitName(full: string) {

@@ -179,8 +179,8 @@ export async function ApplicationAdmin({ customer, docs }: { customer: Customer;
                 : picked.pandadoc_status?.startsWith("error")
                   ? `PandaDoc draft failed (${picked.pandadoc_status}); it will be created when you submit. `
                   : "PandaDoc draft is being created. "
-              : "PandaDoc isn't connected yet; this will still create the portal agreement. "}
-            Enter what you know after buying. This fills the packet, sends it to the customer, then you and Iron Ridge, and
+              : "PandaDoc packets are off until the updated v5 template is confirmed; this still creates the portal agreement. "}
+            Enter what you know after buying. This fills the PandaDoc packet as a draft for you to review and send, and
             creates their portal agreement (pending until delivery).
           </p>
           <form action={finalizePurchase} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -208,7 +208,7 @@ export async function ApplicationAdmin({ customer, docs }: { customer: Customer;
             ))}
             <div className="sm:col-span-2 lg:col-span-4">
               <SubmitButton pendingText="Filling and sending…">
-                {pandadocEnabled() ? "Fill agreement & send for signing" : "Create portal agreement"}
+                {pandadocEnabled() ? "Fill agreement draft & create portal agreement" : "Create portal agreement"}
               </SubmitButton>
             </div>
           </form>

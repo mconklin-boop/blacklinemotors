@@ -253,7 +253,7 @@ export async function selectOption(formData: FormData) {
         o.cash_price_cents ? `Cash price: ${money(o.cash_price_cents)}` : null,
         o.source ? `Source: ${o.source}${o.lot ? ` lot ${o.lot}` : ""}${o.listing_url ? ` · ${o.listing_url}` : ""}` : null,
         o.all_in_cents ? `Estimated all-in: ${money(o.all_in_cents)}` : null,
-        pandadocEnabled() ? "PandaDoc draft is being created. After you buy, enter the VIN and condition on the customer's page to send it." : null,
+        pandadocEnabled() ? "PandaDoc draft is being created. After you buy, enter the VIN and condition on the customer's page, then review and send the draft in PandaDoc." : null,
         o.care_plan_note ? `Care Plan: ${o.care_plan_note}` : null,
         o.description ? `Notes: ${o.description}` : null,
         "",

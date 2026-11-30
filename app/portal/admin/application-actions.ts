@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/portal/session";
 import { adminClient } from "@/lib/portal/supabase";
 import { prettyDate, toCents } from "@/lib/portal/account";
 import { loadDocuments } from "@/lib/portal/data";
-import { buildTokens, createDraft, pandadocEnabled, sendDocument, updateTokens, waitForDraft, type Purchase } from "@/lib/portal/pandadoc";
+import { buildTokens, createDraft, pandadocEnabled, pandadocUrl, updateTokens, type Purchase } from "@/lib/portal/pandadoc";
 import { optionName, postAutoMessage, prettyDateTime } from "@/lib/portal/applications";
 import { offerDrafts } from "@/lib/portal/offers";
 import { VEHICLE_CLASSES } from "@/lib/portal/pricing";
@@ -273,7 +273,8 @@ export async function finalizePurchase(formData: FormData) {
   if (agErr) back(id, "error", `Agreement not saved: ${agErr.message}`);
   await db.from("vehicle_options").update({ vin: d.vin }).eq("id", opt.id);
 
-  // 2. PandaDoc packet: fill the draft (or create it now) and send for signing.
+  // 2. PandaDoc packet: fill the draft (or create it) as a DRAFT only.
+  // Michael reviews every packet in PandaDoc and sends it himself.
   let pdNote = "";
   if (pandadocEnabled()) {
     try {
@@ -284,25 +285,23 @@ export async function finalizePurchase(formData: FormData) {
       } else {
         docId = await createDraft(customer!, opt, docs, purchase);
       }
-      if (!(await waitForDraft(docId))) throw new Error("document wasn't ready to send");
-      await sendDocument(docId, customer!.full_name.split(" ")[0]);
-      await db.from("vehicle_options").update({ pandadoc_document_id: docId, pandadoc_status: "sent" }).eq("id", opt.id);
-      pdNote = " PandaDoc packet sent for signing.";
+      await db.from("vehicle_options").update({ pandadoc_document_id: docId, pandadoc_status: "draft" }).eq("id", opt.id);
+      pdNote = ` PandaDoc draft ready for your review: ${pandadocUrl(docId)}`;
     } catch (err) {
       await db
         .from("vehicle_options")
         .update({ pandadoc_status: `error: ${err instanceof Error ? err.message.slice(0, 200) : "unknown"}` })
         .eq("id", opt.id);
-      pdNote = ` PandaDoc didn't send (${err instanceof Error ? err.message.slice(0, 120) : "error"}). Send it from PandaDoc.`;
+      pdNote = ` PandaDoc draft wasn't created (${err instanceof Error ? err.message.slice(0, 120) : "error"}).`;
     }
   } else {
-    pdNote = " PandaDoc isn't connected yet (add PANDADOC_API_KEY in Vercel), so send the packet from PandaDoc.";
+    pdNote = " No PandaDoc packet created: waiting on the updated v5 template.";
   }
 
   await db.from("customers").update({ stage: "customer" }).eq("id", id);
   await postAutoMessage(
     id,
-    `Your ${optionName(opt)} is secured. Your agreement packet ${pdNote.includes("sent for signing") ? "was just emailed to you from PandaDoc" : "is on its way"}. Delivery is planned for ${prettyDate(d.delivery_date)}. You'll need full-coverage insurance with Blackline Motors LLC listed before delivery; upload it under Insurance.`,
+    `Your ${optionName(opt)} is secured. We're preparing your agreement packet for signing. Delivery is planned for ${prettyDate(d.delivery_date)}. You'll need full-coverage insurance with Blackline Motors LLC listed before delivery; upload it under Insurance.`,
   );
   redirect(`/portal/admin/customers/${id}?ok=${q(`Agreement ${d.agreement_number} created.${pdNote}`)}`);
 }
