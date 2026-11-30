@@ -106,6 +106,45 @@ export type Agreement = {
   autopay: boolean;
   notes: string | null;
   created_at: string;
+  terms_confirmed: boolean;
+  rate_card: RateCard | null;
+  vehicle_color: string | null;
+  vehicle_engine: string | null;
+  vehicle_status: "sourcing" | "reconditioning" | "ready" | "delivered";
+  ready_on: string | null;
+  delivery_odometer: number | null;
+  current_odometer: number | null;
+  odometer_updated_on: string | null;
+  source: string | null;
+  source_lot: string | null;
+  gps_device: string | null;
+  gps_serial: string | null;
+  gps_installed_by: string | null;
+  gps_installed_on: string | null;
+  default_days: number;
+  reinstatement_fee_cents: number;
+  returned_fee_cents: number;
+};
+
+// Payment choices offered at signing, per frequency: rental + Care Plan per payment.
+export type RateCardRow = {
+  payments: number;
+  rentalCents: number;
+  essentialCents: number;
+  plusCents: number;
+  lateFeeCents: number;
+  graceDays: number;
+};
+export type RateCard = Partial<Record<"monthly" | "biweekly" | "weekly", RateCardRow>>;
+
+export type ServiceVisit = {
+  id: string;
+  agreement_id: string;
+  visit_date: string;
+  odometer: number;
+  services: string | null;
+  performed_by: string;
+  created_at: string;
 };
 
 export type Payment = {

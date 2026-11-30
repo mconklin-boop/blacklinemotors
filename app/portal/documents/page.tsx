@@ -2,21 +2,37 @@ import { FileText } from "lucide-react";
 import { CustomerShell } from "@/components/portal/CustomerShell";
 import { Card, Notice } from "@/components/portal/ui";
 import { requireCustomer } from "@/lib/portal/session";
-import { loadDocuments } from "@/lib/portal/data";
+import { loadAgreements, loadDocuments, primaryAgreement } from "@/lib/portal/data";
 import { prettyDate } from "@/lib/portal/account";
 import { site } from "@/lib/site";
 
 export default async function DocumentsPage() {
   const { customer } = await requireCustomer();
   const docs = customer ? await loadDocuments(customer.id) : [];
+  const account = customer ? primaryAgreement(await loadAgreements(customer.id)) : null;
+  // Until the signed packet is uploaded and linked to the agreement, say so plainly.
+  const signed = account ? docs.some((d) => d.agreement_id === account.agreement.id) : true;
 
   return (
     <CustomerShell customer={customer} title="Documents">
+      {account && !signed && (
+        <Card>
+          <p className="flex items-center gap-3 text-sm">
+            <FileText size={20} className="text-gray-400" />
+            <span>
+              <span className="block font-semibold">Rent-to-own agreement {account.agreement.agreement_number}</span>
+              <span className="text-gray-600">Agreement pending signature. Your signed copy will appear here.</span>
+            </span>
+          </p>
+        </Card>
+      )}
       {docs.length === 0 ? (
+        account && !signed ? null : (
         <Notice>
           Your signed agreement and other documents will appear here. Need a copy now? Email{" "}
           {site.accountsEmail}.
         </Notice>
+        )
       ) : (
         <Card>
           <ul className="divide-y divide-gray-100">

@@ -6,6 +6,8 @@ import { Badge, Card, Flash, Label, Notice, Stat, Table, inputClass } from "@/co
 import { SubmitButton } from "@/components/portal/SubmitButton";
 import { UploadForm } from "@/components/portal/UploadForm";
 import { ApplicationAdmin } from "@/components/portal/ApplicationAdmin";
+import { ServiceVisitsCard, SigningChoicesCard, VehicleDetailsCard } from "@/components/portal/AdminDeliveryCards";
+import { deleteCustomer } from "../../delivery-actions";
 import { requireAdmin } from "@/lib/portal/session";
 import { adminClient } from "@/lib/portal/supabase";
 import {
@@ -13,6 +15,8 @@ import {
   loadDocuments,
   loadInsurance,
   loadMessages,
+  loadServiceVisits,
+  insuranceOk,
   primaryAgreement,
 } from "@/lib/portal/data";
 import {
@@ -167,6 +171,9 @@ export default async function AdminCustomerPage({
   }
   const account = primaryAgreement(accounts);
   const today = denverToday();
+  const visits = account ? await loadServiceVisits(account.agreement.id) : [];
+  const insured = insuranceOk(policies, today);
+  const termsPending = account?.summary.termsPending ?? false;
 
   return (
     <AdminShell title={customer.full_name}>
@@ -174,6 +181,22 @@ export default async function AdminCustomerPage({
       {customer.stage && customer.stage !== "customer" && <ApplicationAdmin customer={customer} docs={docs} />}
 
       {account && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!insured && <Badge tone="alert">insurance missing</Badge>}
+          {termsPending && <Badge tone="warn">agreement pending signature</Badge>}
+          {account.agreement.vehicle_status !== "delivered" && <Badge>{account.agreement.vehicle_status}</Badge>}
+          <Link href={`/portal/admin/customers/${id}/preview`} className="ml-auto text-sm font-bold underline">
+            Preview customer view
+          </Link>
+        </div>
+      )}
+      {account && !insured && (account.agreement.status === "pending" || account.agreement.status === "active") && (
+        <Notice tone="error">
+          No approved proof of insurance. {account.agreement.status === "pending" ? "Don't release keys until it's approved." : "Follow up today."}
+        </Notice>
+      )}
+
+      {account && !termsPending && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="Due now"
@@ -207,6 +230,10 @@ export default async function AdminCustomerPage({
           <p className="mt-3 text-xs text-gray-500">This customer has {accounts.length} agreements. The active one is shown.</p>
         )}
       </Card>
+
+      {account && termsPending && <SigningChoicesCard customerId={id} a={account.agreement} />}
+      {account && <VehicleDetailsCard customerId={id} a={account.agreement} />}
+      {account && <ServiceVisitsCard customerId={id} a={account.agreement} visits={visits} />}
 
       {account && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -464,6 +491,16 @@ export default async function AdminCustomerPage({
           Stripe customer: {customer.stripe_customer_id ?? "not created yet (made on first online payment)"} ·{" "}
           <Link href="/portal/admin" className="underline">Back to all customers</Link>
         </p>
+      </Card>
+
+      <Card title="Delete customer">
+        <form action={deleteCustomer} className="flex flex-wrap items-end gap-3 text-sm">
+          <input type="hidden" name="customer_id" value={id} />
+          <Label text='Type DELETE to permanently remove this customer, their login, agreement, payments and files'>
+            <input name="confirm" autoComplete="off" className={inputClass} />
+          </Label>
+          <SubmitButton variant="secondary" pendingText="Deleting…">Delete permanently</SubmitButton>
+        </form>
       </Card>
     </AdminShell>
   );

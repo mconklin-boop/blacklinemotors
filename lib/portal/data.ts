@@ -75,3 +75,17 @@ export async function signedFileUrl(path: string, seconds = 300) {
   const { data } = await adminClient().storage.from("portal").createSignedUrl(path, seconds);
   return data?.signedUrl ?? null;
 }
+
+export async function loadServiceVisits(agreementId: string) {
+  const { data } = await adminClient()
+    .from("service_visits")
+    .select("*")
+    .eq("agreement_id", agreementId)
+    .order("visit_date", { ascending: false });
+  return (data ?? []) as import("./types").ServiceVisit[];
+}
+
+// Insurance counts only once Blackline has approved a current policy.
+export function insuranceOk(policies: InsurancePolicy[], today: string) {
+  return policies.some((p) => p.status === "approved" && (!p.expires_on || p.expires_on >= today));
+}

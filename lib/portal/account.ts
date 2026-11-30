@@ -1,4 +1,4 @@
-import type { Agreement, Fee, Payment } from "./types";
+import type { Agreement, Fee, Payment, ServiceVisit } from "./types";
 
 // ---------- money and dates ----------
 
@@ -121,7 +121,9 @@ export type AccountSummary = {
   daysLate: number;
   pastGrace: boolean;
   earlyPurchaseCents: number | null;
+  pastDueCents: number;
   progressPct: number;
+  termsPending: boolean;
 };
 
 // Payments are applied to scheduled payments oldest first, then to fees.
@@ -131,6 +133,29 @@ export function summarize(
   fees: Fee[],
   today = denverToday(),
 ): AccountSummary {
+  // Until the customer's signing choices (frequency and Care Plan tier) are
+  // recorded there is no schedule: nothing is due and nothing is invented.
+  if (a.terms_confirmed === false) {
+    const paid = payments.filter((p) => p.status === "succeeded").reduce((x, p) => x + p.amount_cents, 0);
+    return {
+      schedule: [],
+      paidTotalCents: paid,
+      pendingTotalCents: payments.filter((p) => p.status === "pending").reduce((x, p) => x + p.amount_cents, 0),
+      paymentsCompleted: 0,
+      paymentsRemaining: 0,
+      remainingToOwnershipCents: 0,
+      scheduledTotalCents: 0,
+      feesOpenCents: 0,
+      amountDueNowCents: 0,
+      nextInstallment: null,
+      daysLate: 0,
+      pastGrace: false,
+      earlyPurchaseCents: null,
+      pastDueCents: 0,
+      progressPct: 0,
+      termsPending: true,
+    };
+  }
   const schedule = buildSchedule(a);
   const paidTotalCents = payments
     .filter((p) => p.status === "succeeded")
@@ -165,6 +190,11 @@ export function summarize(
     .reduce((s, i) => s + (i.totalCents - i.paidCents), 0);
   const amountDueNowCents = Math.max(0, dueNowSchedule + feesOpenCents - pendingTotalCents);
 
+  const pastDueCents = Math.max(
+    0,
+    statuses.filter((s) => s.dueDate < today).reduce((s, i) => s + (i.totalCents - i.paidCents), 0) + feesOpenCents,
+  );
+
   const nextInstallment = statuses.find((s) => s.state !== "paid") ?? null;
   const oldestLate = statuses.find((s) => s.state === "late");
   const daysLate = oldestLate ? daysBetween(oldestLate.dueDate, today) : 0;
@@ -197,9 +227,38 @@ export function summarize(
     daysLate,
     pastGrace: daysLate > a.grace_days,
     earlyPurchaseCents,
+    pastDueCents,
     progressPct: Math.round((paymentsCompleted / a.term_payments) * 100),
+    termsPending: false,
   };
 }
+
+// ---------- Care Plan service timing ----------
+
+export const SERVICE_MONTHS = 4;
+export const SERVICE_MILES = 4000;
+
+// Next Care Plan service: 4 months or 4,000 miles after delivery or the last
+// visit, whichever comes first. Null until the delivery odometer is recorded.
+export function nextService(a: Agreement, visits: ServiceVisit[]) {
+  const last = [...visits].sort((x, y) => (x.visit_date < y.visit_date ? 1 : -1))[0];
+  const baseDate = last?.visit_date ?? (a.vehicle_status === "delivered" ? a.start_date : null);
+  const baseMiles = last?.odometer ?? a.delivery_odometer;
+  if (!baseDate || baseMiles === null || baseMiles === undefined) return null;
+  return {
+    dueDate: addMonths(baseDate, SERVICE_MONTHS),
+    dueMiles: baseMiles + SERVICE_MILES,
+    lastVisit: last ?? null,
+  };
+}
+
+export const frequencyLabel = { monthly: "Monthly", biweekly: "Every 2 weeks", weekly: "Weekly" } as const;
+export const vehicleStatusLabel = {
+  sourcing: "Being sourced",
+  reconditioning: "Reconditioning",
+  ready: "Ready for delivery",
+  delivered: "Delivered",
+} as const;
 
 export function vehicleName(a: Pick<Agreement, "vehicle_year" | "vehicle_make" | "vehicle_model" | "vehicle_trim">) {
   return [a.vehicle_year, a.vehicle_make, a.vehicle_model, a.vehicle_trim].filter(Boolean).join(" ") || "Vehicle";

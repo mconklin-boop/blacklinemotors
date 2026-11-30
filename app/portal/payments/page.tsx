@@ -34,6 +34,16 @@ export default async function PaymentsPage({
   }
 
   const { agreement: a, summary: s, payments, fees } = account;
+  if (s.termsPending) {
+    return (
+      <CustomerShell customer={customer} title="Payments">
+        <Notice>
+          Your payment schedule is created when you sign and choose your payment schedule and Care Plan. Your first
+          payment is due at signing. Questions? Call or text {site.phoneDisplay}.
+        </Notice>
+      </CustomerShell>
+    );
+  }
   const suggested = s.amountDueNowCents > 0
     ? s.amountDueNowCents
     : s.nextInstallment
