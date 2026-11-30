@@ -286,6 +286,8 @@ export async function finalizePurchase(formData: FormData) {
         docId = await createDraft(customer!, opt, docs, purchase);
       }
       await db.from("vehicle_options").update({ pandadoc_document_id: docId, pandadoc_status: "draft" }).eq("id", opt.id);
+      // Link the packet to the agreement so the customer's "Review & sign" opens it after Michael sends it.
+      await db.from("agreements").update({ pandadoc_document_id: docId }).eq("agreement_number", d.agreement_number);
       pdNote = ` PandaDoc draft ready for your review: ${pandadocUrl(docId)}`;
     } catch (err) {
       await db

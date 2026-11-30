@@ -191,4 +191,23 @@ export async function sendDocument(id: string, firstName: string) {
   });
 }
 
+// Status of a PandaDoc document ("document.draft", "document.sent", "document.completed", ...).
+export async function documentStatus(id: string) {
+  const d = await call<{ status: string }>(`/documents/${id}`);
+  return d.status;
+}
+
+// Statuses in which a recipient can open and sign the document.
+export const SIGNABLE = new Set(["document.sent", "document.viewed", "document.waiting_approval", "document.approved", "document.waiting_pay"]);
+
+// One-hour signing session for a recipient of a document Michael has already sent.
+// The customer signs inside PandaDoc's secure page; nothing is sent by the portal.
+export async function signingLink(id: string, recipientEmail: string) {
+  const s = await call<{ id: string }>(`/documents/${id}/session`, {
+    method: "POST",
+    body: JSON.stringify({ recipient: recipientEmail, lifetime: 3600 }),
+  });
+  return `https://app.pandadoc.com/s/${s.id}`;
+}
+
 export const pandadocUrl = (id: string) => `https://app.pandadoc.com/a/#/documents/${id}`;

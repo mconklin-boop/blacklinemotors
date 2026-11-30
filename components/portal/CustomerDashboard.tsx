@@ -57,6 +57,16 @@ export function CustomerDashboard({
           <strong>Agreement pending signature.</strong> You&apos;ll choose your payment schedule and your Iron Ridge
           Care Plan (Essential or Plus) when you sign
           {a.start_date ? ` on ${prettyDate(a.start_date)}` : ""}. Your first payment is due at signing.
+          {a.pandadoc_document_id && !preview && (
+            <>
+              {" "}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/portal/sign" className="font-semibold underline">
+                Review &amp; sign your agreement
+              </a>
+            </>
+          )}
+          {a.pandadoc_document_id && preview && <span className="font-semibold"> [Review &amp; sign link shown here]</span>}
         </Notice>
       )}
       {!insured && (a.status === "pending" || a.status === "active") && (

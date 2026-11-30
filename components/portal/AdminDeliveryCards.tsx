@@ -103,6 +103,9 @@ export function VehicleDetailsCard({ customerId, a }: { customerId: string; a: A
         <Label text="GPS installed on">
           <input name="gps_installed_on" type="date" defaultValue={a.gps_installed_on ?? ""} className={inputClass} />
         </Label>
+        <Label text="PandaDoc agreement" hint="Document ID or link. The customer's Review & sign button opens it once you send it from PandaDoc">
+          <input name="pandadoc_document_id" defaultValue={a.pandadoc_document_id ?? ""} className={inputClass} />
+        </Label>
         <div className="sm:col-span-2 lg:col-span-4">
           <SubmitButton pendingText="Saving…">Save vehicle details</SubmitButton>
           <p className="mt-2 text-xs text-gray-500">

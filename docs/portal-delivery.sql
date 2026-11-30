@@ -35,3 +35,6 @@ create table if not exists public.service_visits (
 );
 create index if not exists service_visits_agreement_idx on public.service_visits (agreement_id);
 alter table public.service_visits enable row level security;
+
+-- Portal signing: the PandaDoc packet linked to an agreement ("Review & sign").
+alter table agreements add column if not exists pandadoc_document_id text;

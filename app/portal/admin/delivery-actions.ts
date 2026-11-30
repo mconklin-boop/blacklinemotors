@@ -76,6 +76,12 @@ const vehicleSchema = z.object({
   gps_serial: optText(60),
   gps_installed_by: optText(80),
   gps_installed_on: optDate,
+  pandadoc_document_id: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^.*documents\//, "").replace(/[/?#].*$/, ""))
+    .refine((v) => v === "" || /^[A-Za-z0-9]{10,40}$/.test(v))
+    .transform((v) => v || null),
 });
 
 export async function saveVehicleDetails(formData: FormData) {

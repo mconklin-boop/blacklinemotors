@@ -124,6 +124,7 @@ export type Agreement = {
   default_days: number;
   reinstatement_fee_cents: number;
   returned_fee_cents: number;
+  pandadoc_document_id: string | null;
 };
 
 // Payment choices offered at signing, per frequency: rental + Care Plan per payment.
