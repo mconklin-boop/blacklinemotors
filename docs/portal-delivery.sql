@@ -38,3 +38,14 @@ alter table public.service_visits enable row level security;
 
 -- Portal signing: the PandaDoc packet linked to an agreement ("Review & sign").
 alter table agreements add column if not exists pandadoc_document_id text;
+
+-- One-click sign-in to the Iron Ridge Care Plan portal (one-time codes, hashed, 2-minute expiry).
+create table if not exists care_plan_sso (
+  code_hash text primary key,
+  customer_id uuid not null references customers(id) on delete cascade,
+  email text not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table care_plan_sso enable row level security;

@@ -48,6 +48,16 @@ export function PortalNav({ unread = 0, applicant = false }: { unread?: number; 
           </Link>
         );
       })}
+      {!applicant && (
+        // Plain link (no prefetch): opens the customer's Iron Ridge Care Plan account.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
+        <a
+          href="/portal/care-plan"
+          className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-gray-500 hover:text-blackline-black"
+        >
+          Care Plan ↗
+        </a>
+      )}
     </nav>
   );
 }

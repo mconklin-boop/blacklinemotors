@@ -322,6 +322,18 @@ export function CustomerDashboard({
               </>
             )}
           </dl>
+          {!preview && (
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
+            <a
+              href="/portal/care-plan"
+              className="mt-4 inline-block rounded bg-blackline-black px-4 py-2 text-sm font-bold uppercase tracking-wide text-white"
+            >
+              Open my Care Plan account ↗
+            </a>
+          )}
+          <p className="mt-2 text-xs text-gray-500">
+            Service visits, appointments, inspection reports and repair estimates from Iron Ridge Service.
+          </p>
         </Card>
 
         <Card title="Insurance" aside={insured ? <Badge tone="good">on file</Badge> : <Badge tone="alert">missing</Badge>}>
