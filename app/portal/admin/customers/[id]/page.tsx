@@ -299,7 +299,7 @@ export default async function AdminCustomerPage({
               </div>
             </form>
             <p className="mt-3 text-xs text-gray-500">
-              Contract amounts: late $25, returned payment $25, reinstatement $50.
+              Contract amounts: late ${dollars(account.agreement.late_fee_cents)} after {account.agreement.grace_days} days, returned payment {account.agreement.returned_fee_cents ? "$" + dollars(account.agreement.returned_fee_cents) : "none"}, reinstatement ${dollars(account.agreement.reinstatement_fee_cents)} plus missed payments.
             </p>
           </Card>
         </div>
