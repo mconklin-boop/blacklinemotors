@@ -24,7 +24,7 @@ function InsuranceRequirements() {
   return (
     <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
       <li>Full coverage: liability at Colorado minimums, plus comprehensive and collision</li>
-      <li>Comprehensive and collision deductibles of $1,000 or less</li>
+      <li>Comprehensive and collision deductibles of $2,000 or less</li>
       <li>Blackline Motors LLC listed as additional insured and loss payee</li>
     </ul>
   );
