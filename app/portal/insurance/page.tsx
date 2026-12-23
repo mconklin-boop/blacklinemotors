@@ -20,7 +20,7 @@ export default async function InsurancePage({
       <Flash params={params} />
       <Notice>
         Your agreement requires full-coverage insurance for the whole term: liability at Colorado
-        minimums plus comprehensive and collision with deductibles of $1,000 or less, with{" "}
+        minimums plus comprehensive and collision with deductibles of $2,000 or less, with{" "}
         <strong>Blackline Motors LLC, 1500 N Grant St #7339, Denver, CO 80203</strong> listed as
         additional insured and loss payee. Keys aren&apos;t released until we approve it. Upload your
         insurance card or declarations page, and again each time your policy renews.
